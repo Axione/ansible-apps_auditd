@@ -8,7 +8,7 @@
 # Never fails and never ends the host: an unsupported distribution only skips this role (see main.yml)
 - name: Test if distrib is supported by role
   ansible.builtin.set_fact:
-    __system_auditd_supported: >-
+    __apps_auditd_supported: >-
       {{ (galaxy_info.platforms
           | selectattr('name', 'equalto', ansible_facts.distribution)
           | map(attribute='versions') | flatten
@@ -19,4 +19,4 @@
 - name: Distribution not supported
   ansible.builtin.debug:
     msg: "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_major_version }} not supported, role skipped."
-  when: not (__system_auditd_supported | bool)
+  when: not (__apps_auditd_supported | bool)

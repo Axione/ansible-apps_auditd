@@ -22,7 +22,7 @@ scenario:
     - destroy
 
 platforms:
-  - name: system-auditd-rocky10
+  - name: apps-auditd-rocky10
     image: lotusnoir/ansible_molecule_test_images:rocky10
     pull: false
     command: ${MOLECULE_DOCKER_COMMAND:-""}

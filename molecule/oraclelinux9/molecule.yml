@@ -22,7 +22,7 @@ scenario:
     - destroy
 
 platforms:
-  - name: system-auditd-oraclelinux9
+  - name: apps-auditd-oraclelinux9
     image: lotusnoir/ansible_molecule_test_images:oraclelinux9
     pull: false
     command: ${MOLECULE_DOCKER_COMMAND:-""}

@@ -1,9 +1,9 @@
-# ansible-system_auditd
+# ansible-apps_auditd
 
-[![Galaxy Role](https://img.shields.io/badge/galaxy-system_auditd-purple?style=flat)](https://galaxy.ansible.com/lotusnoir/system_auditd)
-[![Version](https://img.shields.io/github/release/lotusnoir/ansible-system_auditd.svg)](https://github.com/lotusnoir/ansible-system_auditd/releases/latest)
-[![GitHub repo size](https://img.shields.io/github/repo-size/lotusnoir/ansible-system_auditd?color=orange&style=flat)](https://galaxy.ansible.com/lotusnoir/system_auditd)
-[![downloads](https://img.shields.io/ansible/role/d/lotusnoir/system_auditd)](https://galaxy.ansible.com/lotusnoir/system_auditd)
+[![Galaxy Role](https://img.shields.io/badge/galaxy-apps_auditd-purple?style=flat)](https://galaxy.ansible.com/lotusnoir/apps_auditd)
+[![Version](https://img.shields.io/github/release/lotusnoir/ansible-apps_auditd.svg)](https://github.com/lotusnoir/ansible-apps_auditd/releases/latest)
+[![GitHub repo size](https://img.shields.io/github/repo-size/lotusnoir/ansible-apps_auditd?color=orange&style=flat)](https://galaxy.ansible.com/lotusnoir/apps_auditd)
+[![downloads](https://img.shields.io/ansible/role/d/lotusnoir/apps_auditd)](https://galaxy.ansible.com/lotusnoir/apps_auditd)
 [![License](https://img.shields.io/badge/license-Apache--2.0-brightgreen?style=flat)](https://opensource.org/licenses/Apache-2.0)
 
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
@@ -13,7 +13,7 @@
 
 ## Description
 
-Installs auditd and deploys its rules: a base set (accounts, sudo, SSH, kernel modules, mounts, permission changes, commands run by real users), rules common to all the systems, and rules specific to one system. The rules are locked once loaded. Also writes Prometheus metrics telling whether auditd runs with its rules.
+Installs auditd, sets the size of its logs and deploys its rules: a base set (accounts, sudo, SSH, kernel modules, mounts, permission changes, commands run by real users), rules common to all the systems, and rules specific to one system. The rules are locked once loaded. Also writes Prometheus metrics telling whether auditd runs with its rules.
 
 The rules are written in `/etc/audit/rules.d`, merged by `augenrules` in the order of the file names, then loaded in the kernel.
 
@@ -35,6 +35,12 @@ none
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
 
+### Service
+
+| Variable | Default | Description |
+|----------|---------|--------------|
+| `auditd_config` | `{max_log_file: 50, num_logs: 8, max_log_file_action: ROTATE}` | Settings written in `/etc/audit/auditd.conf`, one `key: value` per setting (see `man auditd.conf`). The other settings of the file are not changed. `max_log_file` is in MB: the default keeps up to 400 MB of events in `/var/log/audit`. |
+
 ### Rules
 
 | Variable | Default | Description |
@@ -52,6 +58,10 @@ The base rules (`00-minimal.rules`) are part of the role and always deployed.
 
 ### Notes
 
+> The systems keep 5 files of 8 MB by default: a single Ansible run can write more, and the older events are lost.
+>
+> `auditd_config` replaces the whole default when it is set in the inventory: write all the settings wanted.
+>
 > The rules end with `-e 2`: once loaded, they are locked until the next reboot. When the role changes them on a locked system, it only writes the files and tells that a reboot is needed.
 >
 > auditd stops at the first rule it refuses, and does not load the next ones: the role fails, and loads them again at its next run.
@@ -66,6 +76,7 @@ The base rules (`00-minimal.rules`) are part of the role and always deployed.
 ## Generated files layout
 
 ```text
+/etc/audit/auditd.conf                      (only the settings of auditd_config)
 /etc/audit/rules.d/00-minimal.rules         (base rules and lock)
 /etc/audit/rules.d/10-common.rules          (if auditd_rules_common is not empty)
 /etc/audit/rules.d/20-<os_family>.rules     (if auditd_rules_os_specific is not empty)
@@ -81,30 +92,36 @@ The base rules (`00-minimal.rules`) are part of the role and always deployed.
 |-----|-------|
 | `always` | All the tasks of the role. |
 
+## Handlers
+
+| Handler | Description |
+|---------|--------------|
+| `Reload auditd configuration` | Makes auditd read `auditd.conf` again (SIGHUP), without a restart: it also works when the rules are locked. Not in containers. |
+
 ## Examples
 
 Only the base rules of the role.
 
 ```yaml
 ---
-- hosts: system_auditd
+- hosts: apps_auditd
   become: true
   become_method: sudo
   gather_facts: true
   roles:
-    - role: ansible-system_auditd # or lotusnoir.base.system_auditd
+    - role: ansible-apps_auditd # or lotusnoir.base.apps_auditd
 ```
 
 More rules for all the systems, and for one of them.
 
 ```yaml
 ---
-- hosts: system_auditd
+- hosts: apps_auditd
   become: true
   become_method: sudo
   gather_facts: true
   roles:
-    - role: ansible-system_auditd # or lotusnoir.base.system_auditd
+    - role: ansible-apps_auditd # or lotusnoir.base.apps_auditd
   vars:
     auditd_rules_common:
       - "-w /etc/localtime -p wa -k time-change"

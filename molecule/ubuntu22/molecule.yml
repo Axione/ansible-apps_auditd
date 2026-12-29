@@ -22,7 +22,7 @@ scenario:
     - destroy
 
 platforms:
-  - name: system-auditd-ubuntu22
+  - name: apps-auditd-ubuntu22
     image: lotusnoir/ansible_molecule_test_images:ubuntu22
     pull: false
     command: ${MOLECULE_DOCKER_COMMAND:-""}

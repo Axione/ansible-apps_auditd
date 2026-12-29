@@ -22,7 +22,7 @@ scenario:
     - destroy
 
 platforms:
-  - name: system-auditd-redhat10
+  - name: apps-auditd-redhat10
     image: lotusnoir/ansible_molecule_test_images:redhat10
     pull: false
     command: ${MOLECULE_DOCKER_COMMAND:-""}

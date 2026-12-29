@@ -1,0 +1,7 @@
+---
+# The service has no reload, and refuses a restart on RedHat family. The daemon reads auditd.conf again on SIGHUP, even
+# when the rules are locked
+- name: Reload auditd configuration
+  ansible.builtin.command: systemctl kill --signal=HUP auditd.service
+  changed_when: true
+  when: ansible_facts.virtualization_type | default('') not in ['docker', 'lxc', 'container', 'podman']

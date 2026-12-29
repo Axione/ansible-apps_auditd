@@ -32,6 +32,20 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: Read the configuration of the service
+      ansible.builtin.command: cat /etc/audit/auditd.conf
+      register: __conf
+      changed_when: false
+
+    - name: Check that each setting is there once
+      ansible.builtin.assert:
+        that:
+          - "__conf.stdout_lines | select('match', '^\\s*' ~ item.key ~ '\\s*=') | list == [item.key ~ ' = ' ~ item.value]"
+      loop:
+        - {key: max_log_file, value: "50"}
+        - {key: num_logs, value: "8"}
+        - {key: max_log_file_action, value: ROTATE}
+
     - name: Read the metrics
       ansible.builtin.command: cat /var/lib/node_exporter/auditd.prom
       register: __metrics

@@ -22,7 +22,7 @@ scenario:
     - destroy
 
 platforms:
-  - name: system-auditd-debian12
+  - name: apps-auditd-debian12
     image: lotusnoir/ansible_molecule_test_images:debian12
     pull: false
     command: ${MOLECULE_DOCKER_COMMAND:-""}

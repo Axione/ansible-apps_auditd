@@ -1,8 +1,8 @@
 ---
 galaxy_info:
   author: lotusnoir
-  role_name: system_auditd
-  description: "Installs auditd and deploys its rules: a base set (accounts, sudo, SSH, kernel modules, mounts, permission changes, commands run by real users), rules common to all the systems, and rules specific to one system. The rules are locked once loaded. Also writes Prometheus metrics telling whether auditd runs with its rules."
+  role_name: apps_auditd
+  description: "Installs auditd, sets the size of its logs and deploys its rules: a base set (accounts, sudo, SSH, kernel modules, mounts, permission changes, commands run by real users), rules common to all the systems, and rules specific to one system. The rules are locked once loaded. Also writes Prometheus metrics telling whether auditd runs with its rules."
   license: "Apache License, Version 2.0"
   min_ansible_version: "2.8"
 

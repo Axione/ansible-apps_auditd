@@ -28,7 +28,7 @@
   tasks:
     - name: Include role
       ansible.builtin.include_role:
-        name: ansible-system_auditd
+        name: ansible-apps_auditd
       vars:
         auditd_rules_common:
           - -w /etc/localtime -p wa -k time-change

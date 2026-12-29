@@ -1,4 +1,11 @@
 ---
+### Settings of /etc/audit/auditd.conf, the other ones are not changed
+# The default of the systems is 5 files of 8 MB: a single Ansible run is enough to lose the older events
+auditd_config:
+  max_log_file: 50  # MB
+  num_logs: 8
+  max_log_file_action: ROTATE
+
 ### Rules, one per line, in the auditctl syntax. The names (group_vars/all, group_vars/os_xxx) are the ones of the inventory
 # all the systems: /etc/audit/rules.d/10-common.rules
 auditd_rules_common: []

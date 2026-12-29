@@ -126,7 +126,7 @@ changelog:
   artifacts:
     paths:
       - CHANGELOG.md
-      - ansible-system_auditd/
+      - ansible-apps_auditd/
     expire_in: 1 day
   before_script:
     - git config --global user.name "CI Bot"
@@ -140,12 +140,12 @@ changelog:
     - echo -e "Host github.com\n\tStrictHostKeyChecking no\n" > ~/.ssh/config
     - eval $(ssh-agent -s)
     - ssh-add ~/.ssh/id_ed25519
-    - rm -rf ansible-system_auditd
-    - git clone git@github.com:${GITHUB_USER}/ansible-system_auditd.git ansible-system_auditd
-    - cd ansible-system_auditd
+    - rm -rf ansible-apps_auditd
+    - git clone git@github.com:${GITHUB_USER}/ansible-apps_auditd.git ansible-apps_auditd
+    - cd ansible-apps_auditd
 
     # 2️⃣ Merge local GitLab changes as working tree diff (no commits)
-    - rsync -av --delete --exclude .git --exclude .cache --exclude .ansible --exclude /CHANGELOG.md --exclude ansible-system_auditd "${CI_PROJECT_DIR}/" ./
+    - rsync -av --delete --exclude .git --exclude .cache --exclude .ansible --exclude /CHANGELOG.md --exclude ansible-apps_auditd "${CI_PROJECT_DIR}/" ./
 
     # 3️⃣ Skip changelog if last commit is already a changelog
     - LAST_MSG="$(git log -1 --pretty=%B || echo '')"
@@ -163,14 +163,14 @@ changelog:
     # 5️⃣ Generate changelog based only on GitHub history
     - auto-changelog \
         -t keepachangelog \
-        --commit-url "https://github.com/${GITHUB_USER}/ansible-system_auditd/commit/{{hash}}" \
+        --commit-url "https://github.com/${GITHUB_USER}/ansible-apps_auditd/commit/{{hash}}" \
         --issue-url "" \
         --sort-commits date-desc \
         --hide-empty-releases \
         --hide-credit \
         -b 50
 
-    # 6️⃣ Copy changelog to CI project root (artifact also keeps ansible-system_auditd/ for reuse in push stage)
+    # 6️⃣ Copy changelog to CI project root (artifact also keeps ansible-apps_auditd/ for reuse in push stage)
     - cp CHANGELOG.md ${CI_PROJECT_DIR}/
 
 ##################################################
@@ -197,7 +197,7 @@ push_src_on_github:
         exit 0;
       fi
     # Reuse the repo already cloned+merged in the changelog job (artifact), no re-clone needed
-    - cd ansible-system_auditd
+    - cd ansible-apps_auditd
     - git add -A
     # - git diff --quiet && echo "✅ Aucun changement à pousser." && exit 0
     - git commit -m "${COMMENT}" || echo "No changes, nothing to commit!"
