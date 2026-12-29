@@ -1,0 +1,3 @@
+---
+_auditd_package: auditd
+_auditd_auth_log: /var/log/auth.log

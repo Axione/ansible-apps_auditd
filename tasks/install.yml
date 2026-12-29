@@ -1,0 +1,109 @@
+---
+- name: "Install auditd package"
+  ansible.builtin.package:
+    name: "{{ _auditd_package }}"
+    state: present
+  register: __pkg_result
+  retries: 12
+  delay: 10
+  until: __pkg_result is success
+
+# The kernel only accepts audit commands from the host itself: refused in a container
+- name: "Start auditd and read its status"
+  when: ansible_facts.virtualization_type | default('') not in ['docker', 'lxc', 'container', 'podman']
+  block:
+    - name: "Enable and start service"
+      ansible.builtin.service:
+        name: auditd
+        state: started
+        enabled: true
+      # In check mode, the service does not exist before the first install
+      when: not (ansible_check_mode and __pkg_result is changed)
+
+    - name: "Read the audit status"
+      ansible.builtin.command: auditctl -s
+      register: __auditd_status
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+- name: "Deploy base auditd rules"
+  ansible.builtin.template:
+    src: 00-minimal.rules.j2
+    dest: /etc/audit/rules.d/00-minimal.rules
+    owner: root
+    group: root
+    mode: "0640"
+  register: __auditd_rules_base
+
+- name: "Deploy common and OS specific auditd rules"
+  ansible.builtin.copy:
+    dest: "/etc/audit/rules.d/{{ item.file }}"
+    content: "{{ item.rules | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0640"
+  loop: "{{ __auditd_rules_files | selectattr('rules') }}"
+  loop_control:
+    label: "{{ item.file }}"
+  register: __auditd_rules_deployed
+  vars: &auditd_rules_files
+    __auditd_rules_files:
+      - file: 10-common.rules
+        rules: "{{ auditd_rules_common }}"
+      - file: "20-{{ ansible_facts.os_family | lower }}.rules"
+        rules: "{{ auditd_rules_os_specific }}"
+
+- name: "Remove the files without rules"
+  ansible.builtin.file:
+    path: "/etc/audit/rules.d/{{ item.file }}"
+    state: absent
+  loop: "{{ __auditd_rules_files | rejectattr('rules') }}"
+  loop_control:
+    label: "{{ item.file }}"
+  register: __auditd_rules_removed
+  vars: *auditd_rules_files
+
+# "-e 2" is always loaded last and locks the rules until the next reboot. So a system which is not locked did not load all
+# of them: new install, or a rule refused by a previous run. Fails when a rule is refused: the next ones are not loaded.
+- name: "Load auditd rules"
+  ansible.builtin.command: augenrules --load
+  changed_when: true
+  when:
+    - __auditd_status is not skipped
+    - "'enabled 2' not in __auditd_status.stdout | default('')"
+
+- name: "Rules locked: reboot needed"
+  ansible.builtin.debug:
+    msg: "The audit rules are locked (-e 2): the changes will only be loaded at the next reboot of {{ inventory_hostname }}."
+  when:
+    - "'enabled 2' in __auditd_status.stdout | default('')"
+    - __auditd_rules_base is changed or __auditd_rules_deployed is changed or __auditd_rules_removed is changed
+
+# Only when it is missing: the directory of node_exporter keeps its owner and mode
+- name: "Check for the metrics directory"
+  ansible.builtin.stat:
+    path: "{{ auditd_metrics_dir }}"
+  register: __auditd_metrics_dir
+
+- name: "Create the metrics directory"
+  ansible.builtin.file:
+    path: "{{ auditd_metrics_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: not __auditd_metrics_dir.stat.exists
+
+- name: "Deploy auditd metrics script"
+  ansible.builtin.template:
+    src: check_auditd_metrics.sh.j2
+    dest: /usr/local/bin/check_auditd_metrics.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+# After the load of the rules, otherwise the metrics say that they are missing
+- name: "Generate auditd Prometheus metrics"
+  ansible.builtin.command: /usr/local/bin/check_auditd_metrics.sh
+  changed_when: false

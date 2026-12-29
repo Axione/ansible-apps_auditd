@@ -1,0 +1,12 @@
+---
+### Rules, one per line, in the auditctl syntax. The names (group_vars/all, group_vars/os_xxx) are the ones of the inventory
+# all the systems: /etc/audit/rules.d/10-common.rules
+auditd_rules_common: []
+#  - "-w /etc/localtime -p wa -k time-change"
+
+# one system: /etc/audit/rules.d/20-<os_family>.rules
+auditd_rules_os_specific: []
+#  - "-a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged"
+
+### Metrics, read by the textfile collector of node_exporter
+auditd_metrics_dir: "/var/lib/node_exporter"

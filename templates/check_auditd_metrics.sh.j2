@@ -1,0 +1,51 @@
+#!/bin/bash
+umask 022
+
+OUT="{{ auditd_metrics_dir }}/auditd.prom"
+TMP="${OUT}.tmp"
+
+PACKAGE_OK=0
+SERVICE_OK=0
+FILE_OK=0
+RULES_OK=0
+COMPLIANT=0
+
+if command -v rpm >/dev/null 2>&1; then
+  if rpm -q audit >/dev/null 2>&1 || rpm -q auditd >/dev/null 2>&1; then
+    PACKAGE_OK=1
+  fi
+elif command -v dpkg >/dev/null 2>&1; then
+  if dpkg -s auditd >/dev/null 2>&1; then
+    PACKAGE_OK=1
+  fi
+fi
+
+if systemctl is-active --quiet auditd; then
+  SERVICE_OK=1
+fi
+
+if [ -f /etc/audit/rules.d/00-minimal.rules ]; then
+  FILE_OK=1
+fi
+
+if auditctl -l 2>/dev/null | grep -q "/etc/passwd"; then
+  RULES_OK=1
+fi
+
+if [ "$PACKAGE_OK" -eq 1 ] && [ "$SERVICE_OK" -eq 1 ] && [ "$FILE_OK" -eq 1 ] && [ "$RULES_OK" -eq 1 ]; then
+  COMPLIANT=1
+fi
+
+cat > "$TMP" <<EOF
+auditd_package_installed $PACKAGE_OK
+auditd_service_running $SERVICE_OK
+auditd_rules_file_present $FILE_OK
+auditd_rules_loaded $RULES_OK
+auditd_compliance_status $COMPLIANT
+auditd_last_check_timestamp $(date +%s)
+EOF
+
+chmod 0644 "$TMP"
+chown root:root "$TMP" 2>/dev/null || true
+
+mv "$TMP" "$OUT"

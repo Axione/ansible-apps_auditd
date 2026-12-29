@@ -1,0 +1,41 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  gather_subset: ['!all', network]
+  any_errors_fatal: true
+  tasks:
+    # The kernel refuses to load audit rules from a container: only their files are checked
+    - name: Merge the rules as the service does
+      ansible.builtin.command: augenrules
+      changed_when: false
+
+    - name: Read the merged rules
+      ansible.builtin.command: cat /etc/audit/audit.rules
+      register: __rules
+      changed_when: false
+
+    - name: Check that the rules of the three files are merged, and the lock is last
+      ansible.builtin.assert:
+        that:
+          - "'-w /etc/passwd -p wa -k identity' in __rules.stdout_lines"
+          - "'-w /etc/localtime -p wa -k time-change' in __rules.stdout_lines"
+          - "'-a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged' in __rules.stdout_lines"
+          - "__rules.stdout_lines | select | last == '-e 2'"
+
+    - name: Check that auditd knows all the system calls of the rules
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -oE -- '-S [^ ]+' /etc/audit/audit.rules | cut -c4- | tr ',' '\n' | sort -u |
+          while read -r name; do ausyscall x86_64 "$name" --exact >/dev/null || { echo "unknown: $name"; exit 1; }; done
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Read the metrics
+      ansible.builtin.command: cat /var/lib/node_exporter/auditd.prom
+      register: __metrics
+      changed_when: false
+      failed_when: >-
+        'auditd_package_installed 1' not in __metrics.stdout_lines
+        or 'auditd_rules_file_present 1' not in __metrics.stdout_lines

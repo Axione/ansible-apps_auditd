@@ -1,0 +1,102 @@
+# But: règles AuditD optimisées pour pertinence sans trop de bruit.
+# Instructions:
+# - Déposer ce fichier dans /etc/audit/rules.d/ (par ex. /etc/audit/rules.d/00-minimal.rules)
+# - Regénérer les règles: sudo augenrules --load  (ou sudo auditctl -R /etc/audit/audit.rules)
+# - Vérifier le statut: sudo auditctl -l
+
+## First rule - delete all
+-D
+
+## Increase the buffers to survive stress events.
+## Make this bigger for busy systems
+-b 8192
+
+## This determine how long to wait in burst of events
+--backlog_wait_time 60000
+
+## Set failure mode to syslog
+-f 1
+
+########################################
+# Paramètres généraux
+########################################
+# 2 = actif et verrouillé : plus aucune règle ne peut changer avant le prochain redémarrage.
+# augenrules place toujours cette ligne à la fin.
+-e 2
+
+########################################
+# Surveillance des fichiers sensibles
+########################################
+# Modifications des comptes et des groupes
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+
+# Fichiers sudo
+-w /etc/sudoers -p wa -k scope_sudo
+-w /etc/sudoers.d/ -p wa -k scope_sudo
+
+# Configuration SSH
+-w /etc/ssh/sshd_config -p wa -k ssh_config
+
+# Journaux d'authentification
+-w {{ _auditd_auth_log }} -p wa -k auth_logs
+
+# Configuration d'audit (ne pas rater les modifications de règles)
+-w /etc/audit/ -p wa -k audit_config
+-w /etc/audit/audit.rules -p wa -k audit_config
+
+########################################
+# Actions système importantes (filtrées pour réduire le bruit)
+########################################
+# Chargement / déchargement de modules noyau
+-a always,exit -F arch=b64 -S init_module -S delete_module -k modules
+-a always,exit -F arch=b32 -S init_module -S delete_module -k modules
+
+# Montage / démontage
+-a always,exit -F arch=b64 -S mount -S umount2 -k mounts
+-a always,exit -F arch=b32 -S mount -S umount2 -k mounts
+
+# Modifications des permissions / propriété initiées par des utilisateurs réels
+# Filtre: seuls les auid >= 1000 (comptes non système) et auid != -1 (sessions non-login) sont enregistrés
+-a always,exit -F arch=b64 -S chmod -S fchmod -S fchmodat -S chown -S fchown -S fchownat -F auid>=1000 -F auid!=4294967295 -k perm_mod
+-a always,exit -F arch=b32 -S chmod -S fchmod -S fchmodat -S chown -S fchown -S fchownat -F auid>=1000 -F auid!=4294967295 -k perm_mod
+
+########################################
+# Exécutions privilégiées (optionnel mais utile)
+# Surveiller les exécutions initiées par des utilisateurs réels (auid >= 1000)
+# Attention: execve peut être verbeux sur des systèmes très actifs. Gardé ici avec filtre auid.
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=4294967295 -k user_exec
+-a always,exit -F arch=b32 -S execve -F auid>=1000 -F auid!=4294967295 -k user_exec
+
+########################################
+# Accès aux fichiers d'authentification et mots de passe
+########################################
+# Surveillance des accès en écriture/attributs sur des fichiers sensibles
+-w /etc/ssh/ -p wa -k ssh_cfg_dir
+-w /etc/issue -p wa -k system_changes
+
+########################################
+# Nettoyage et limites
+########################################
+# Les règles ci-dessus cherchent à capturer les changements critiques et actions d'utilisateurs réels
+# sans surveiller chaque ouverture de fichier système ou appel système pour les comptes système.
+# Si vous trouvez encore trop de logs, considérez:
+# - retirer ou commenter les règles execve
+# - ajouter des filtres supplémentaires (ex: path, pid, exe) pour cibler des binaires spécifiques
+
+########################################
+# Toutes les exécutions (ATTENTION : très verbeux)
+########################################
+# Journaliser TOUTES les execve pour audit complet
+#-a always,exit -F arch=b64 -S execve -k all_exec
+#-a always,exit -F arch=b32 -S execve -k all_exec
+
+########################################
+# ajout regle CVE-2026-31431 ( Copy failed )
+########################################
+
+-a always,exit -F arch=b64 -S socket -F a0=0x26 -k af_alg_socket
+-a always,exit -F arch=b64 -S splice -k splice_suspicious
+
+# Fin du fichier
