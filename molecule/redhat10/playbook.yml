@@ -35,3 +35,7 @@
           - -a always,exit -F arch=b64 -S sethostname,setdomainname -F key=network
         auditd_rules_os_specific:
           - -a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged
+          - -a always,exit -F path=/usr/lib/absent/tool -F perm=x -F key=absent
+          - -a always,exit -F arch=b64 -F dir=/etc/absent/ -F perm=wa -F key=absent
+          - -w /etc/absent/file -p wa -k absent
+          - -w /etc/absent -p wa -k absent_file

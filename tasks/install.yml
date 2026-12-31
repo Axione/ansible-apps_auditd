@@ -48,6 +48,21 @@
     mode: "0640"
   register: __auditd_rules_base
 
+# A rule on a file whose directory does not exist is refused by the kernel, and the rules after it are not loaded:
+# these rules are not written. A missing file in an existing directory is accepted.
+- name: "Check the directories of the rules"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: >-
+    {{ (__auditd_rules | map('regex_findall', '(?:-w |-F path=)(/\S*[^/\s])/?(?:\s|$)') | flatten | map('dirname')
+        + __auditd_rules | map('regex_findall', '-F dir=(/\S*[^/\s])/?(?:\s|$)') | flatten) | unique }}
+  register: __auditd_rules_dirs
+  vars:
+    __auditd_rules: "{{ auditd_rules_common + auditd_rules_os_specific }}"
+
 - name: "Deploy common and OS specific auditd rules"
   ansible.builtin.copy:
     dest: "/etc/audit/rules.d/{{ item.file }}"
@@ -60,11 +75,17 @@
     label: "{{ item.file }}"
   register: __auditd_rules_deployed
   vars: &auditd_rules_files
+    __auditd_missing_dirs: >-
+      {{ __auditd_rules_dirs.results | rejectattr('stat.exists') | map(attribute='item') | map('regex_escape') }}
+    # Rules on a file of these directories, or on the directory itself with "dir="
+    __auditd_refused: >-
+      {{ '(-w |-F path=)(' ~ __auditd_missing_dirs | join('|') ~ ')/[^/\s]+/?(\s|$)|-F dir=(' ~ __auditd_missing_dirs | join('|') ~ ')/?(\s|$)'
+         if __auditd_missing_dirs else '^$' }}
     __auditd_rules_files:
       - file: 10-common.rules
-        rules: "{{ auditd_rules_common }}"
+        rules: "{{ auditd_rules_common | reject('search', __auditd_refused) }}"
       - file: "20-{{ ansible_facts.os_family | lower }}.rules"
-        rules: "{{ auditd_rules_os_specific }}"
+        rules: "{{ auditd_rules_os_specific | reject('search', __auditd_refused) }}"
 
 - name: "Remove the files without rules"
   ansible.builtin.file:

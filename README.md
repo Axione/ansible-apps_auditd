@@ -46,7 +46,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | Variable | Default | Description |
 |----------|---------|--------------|
 | `auditd_rules_common` | `[]` | Rules added on all the systems, one per entry, in the `auditctl` syntax. Written in `10-common.rules`. An empty list removes the file. |
-| `auditd_rules_os_specific` | `[]` | Rules added on one system, e.g. in `group_vars/os_debian13.yml`. Written in `20-<os_family>.rules`. An empty list removes the file. |
+| `auditd_rules_os_specific` | `[]` | Rules added on one system or one family, e.g. in `group_vars/os_debian13.yml`. Written in `20-<os_family>.rules`. An empty list removes the file. |
 
 ### Metrics
 
@@ -64,7 +64,7 @@ The base rules (`00-minimal.rules`) are part of the role and always deployed.
 >
 > The rules end with `-e 2`: once loaded, they are locked until the next reboot. When the role changes them on a locked system, it only writes the files and tells that a reboot is needed.
 >
-> auditd stops at the first rule it refuses, and does not load the next ones: the role fails, and loads them again at its next run.
+> auditd stops at the first rule it refuses, and does not load the next ones: the role fails, and loads them again at its next run. A rule on a file whose directory does not exist is refused: the role does not write these ones, so the same list can be used on several systems.
 >
 > The name of a system call must be known by the auditd of each system: `fchmodat2` is refused before Debian 13, Ubuntu 26 and RedHat 10. Its number (`452`) is accepted everywhere. `ausyscall --dump` lists the known names.
 >

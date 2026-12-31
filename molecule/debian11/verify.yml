@@ -22,6 +22,8 @@
           - "'-w /etc/localtime -p wa -k time-change' in __rules.stdout_lines"
           - "'-a always,exit -F path=/usr/bin/kmod -F perm=x -F auid>=1000 -F auid!=unset -F key=privileged' in __rules.stdout_lines"
           - "__rules.stdout_lines | select | last == '-e 2'"
+          - "__rules.stdout_lines | select('match', '.*absent$') | list == []"
+          - "'-w /etc/absent -p wa -k absent_file' in __rules.stdout_lines"
 
     - name: Check that auditd knows all the system calls of the rules
       ansible.builtin.shell: |
